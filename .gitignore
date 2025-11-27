@@ -29,3 +29,36 @@ Thumbs.db
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
+
+# Exclude all .md files except README.md
+*.md
+!README.md
+
+# Python virtual environments
+backend/venv/
+backend/.venv/
+
+# Database files (optional - uncomment if you don't want to commit database)
+# *.db
+# *.sqlite
+# *.sqlite3
+
+# Exclude all .md files except README.md
+*.md
+!README.md
+# Also exclude backend/README.md if you don't want it
+backend/README.md
+
+# Python virtual environments
+backend/venv/
+backend/.venv/
+
+# Model files (if large, consider excluding or using Git LFS)
+# Uncomment if models are too large:
+# /model/*.h5
+# /model/*.keras
+
+# Database files (if you don't want to commit SQLite database)
+# *.db
+# *.sqlite
+# *.sqlite3

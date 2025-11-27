@@ -2,7 +2,7 @@ import React from 'react';
 import { Button } from './ui/button';
 import { Card, CardContent } from './ui/card';
 import { ImageWithFallback } from './figma/ImageWithFallback';
-import { Upload, Play, Shield, Brain, Users, BarChart3 } from 'lucide-react';
+import { Upload, Shield, Brain, Users, BarChart3 } from 'lucide-react';
 
 interface LandingPageProps {
   onNavigate: (page: string) => void;
@@ -33,15 +33,6 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
           >
             <Upload className="w-5 h-5 mr-2" />
             Upload Scan
-          </Button>
-          <Button 
-            variant="outline" 
-            size="lg"
-            onClick={() => onNavigate('results')}
-            className="border-blue-600 text-blue-600 hover:bg-blue-50 px-8 py-3"
-          >
-            <Play className="w-5 h-5 mr-2" />
-            View Demo
           </Button>
         </div>
 
