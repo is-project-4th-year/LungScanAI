@@ -6,9 +6,10 @@ import { Label } from './ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { Alert, AlertDescription } from './ui/alert';
 import { ImageWithFallback } from './figma/ImageWithFallback';
+import { authAPI, User } from '../services/api';
 import { 
   Stethoscope, 
-  User, 
+  User as UserIcon, 
   Lock, 
   Mail, 
   Phone,
@@ -24,7 +25,7 @@ import {
 } from 'lucide-react';
 
 interface AuthPageProps {
-  onLogin: (patientData: any) => void;
+  onLogin: (userData: User) => void;
 }
 
 export function AuthPage({ onLogin }: AuthPageProps) {
@@ -37,47 +38,13 @@ export function AuthPage({ onLogin }: AuthPageProps) {
     phone: '',
     firstName: '',
     lastName: '',
-    specialty: 'General Practice'
+    role: 'clinician' as 'admin' | 'clinician'
   });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-
-  // Mock doctor database for demonstration
-  const mockDoctors = [
-    {
-      doctorId: 'DR-2024-001',
-      password: 'doctor123',
-      firstName: 'Dr. Maria',
-      lastName: 'Santos',
-      email: 'maria.santos@healthcenter.org',
-      phone: '+234-801-234-5678',
-      specialty: 'General Practice',
-      location: 'Rural Health Center, Nigeria'
-    },
-    {
-      doctorId: 'DR-2024-002',
-      password: 'radiologist123',
-      firstName: 'Dr. James',
-      lastName: 'Ochieng',
-      email: 'james.ochieng@clinic.org',
-      phone: '+254-722-123-456',
-      specialty: 'Radiologist',
-      location: 'Community Clinic, Kenya'
-    },
-    {
-      doctorId: 'DR-2024-003',
-      password: 'gp123',
-      firstName: 'Dr. Fatima',
-      lastName: 'Al-Rashid',
-      email: 'fatima.rashid@health.org',
-      phone: '+20-100-123-4567',
-      specialty: 'General Practice',
-      location: 'District Hospital, Egypt'
-    }
-  ];
 
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -92,7 +59,7 @@ export function AuthPage({ onLogin }: AuthPageProps) {
 
     // Input validation
     if (!formData.doctorId.trim()) {
-      setError('Doctor ID is required.');
+      setError('Username or email is required.');
       setIsLoading(false);
       return;
     }
@@ -103,28 +70,22 @@ export function AuthPage({ onLogin }: AuthPageProps) {
       return;
     }
 
-    // Simulate API call delay
-    await new Promise(resolve => setTimeout(resolve, 1000));
-
-    // Validate doctor credentials
-    const doctor = mockDoctors.find(d => 
-      d.doctorId === formData.doctorId && 
-      d.password === formData.password
-    );
-
-    if (doctor) {
-      onLogin(doctor);
-    } else {
-      setError('Invalid Doctor ID or Password. Please check your credentials and try again.');
+    try {
+      // Call real API
+      const response = await authAPI.login(formData.doctorId, formData.password);
+      onLogin(response.user);
+    } catch (err: any) {
+      setError(err.message || 'Invalid username/email or password. Please check your credentials and try again.');
+    } finally {
+      setIsLoading(false);
     }
-
-    setIsLoading(false);
   };
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     setError('');
+    setSuccess('');
 
     // Basic validation
     if (!formData.firstName.trim() || !formData.lastName.trim() || !formData.email.trim() || !formData.password) {
@@ -155,70 +116,37 @@ export function AuthPage({ onLogin }: AuthPageProps) {
       return;
     }
 
-    // Check if email already exists
-    const existingDoctor = mockDoctors.find(d => d.email.toLowerCase() === formData.email.toLowerCase());
-    if (existingDoctor) {
-      setError('An account with this email already exists. Please try logging in instead.');
-      setIsLoading(false);
-      return;
-    }
-
-    // Simulate API call delay
-    await new Promise(resolve => setTimeout(resolve, 1500));
-
-    // Generate new doctor ID
-    const newDoctorId = `DR-2024-${String(Date.now()).slice(-3)}`;
-    
-    const newDoctor = {
-      doctorId: newDoctorId,
-      firstName: formData.firstName,
-      lastName: formData.lastName,
-      email: formData.email,
-      phone: formData.phone,
-      password: formData.password,
-      specialty: formData.specialty,
-      location: 'To be updated'
-    };
-
-    // Add to mock database (in a real app, this would be an API call)
-    mockDoctors.push(newDoctor);
-
-    setSuccess(`Welcome to LungScan AI! Your Doctor ID is: ${newDoctorId}. Please save this ID for future logins.`);
-    
-    // Reset form after successful signup
-    setTimeout(() => {
-      setFormData({
-        doctorId: newDoctorId,
-        password: '',
-        confirmPassword: '',
-        email: '',
-        phone: '',
-        firstName: '',
-        lastName: '',
-        specialty: 'General Practice'
+    try {
+      // Generate username from email or use a simple format
+      const username = formData.email.split('@')[0] || `doctor_${Date.now()}`;
+      
+      // Call real API
+      const response = await authAPI.register({
+        username,
+        email: formData.email,
+        password: formData.password,
+        first_name: formData.firstName,
+        last_name: formData.lastName,
+        specialty: undefined,
+        phone: formData.phone || undefined,
+        is_admin: formData.role === 'admin',
       });
-      setActiveTab('login');
-      setSuccess('');
-    }, 3000);
-    
-    setIsLoading(false);
+
+      setSuccess(`Welcome to LungScan AI! Your account has been created successfully.`);
+      
+      // Automatically log in the user and redirect to landing page
+      // The response includes the access token which is already stored by authAPI.register
+      setTimeout(() => {
+        // Call onLogin to authenticate and redirect to landing page
+        onLogin(response.user);
+      }, 1500);
+    } catch (err: any) {
+      setError(err.message || 'Registration failed. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const demoGPLogin = () => {
-    setFormData({
-      ...formData,
-      doctorId: 'DR-2024-001',
-      password: 'doctor123'
-    });
-  };
-
-  const demoRadiologistLogin = () => {
-    setFormData({
-      ...formData,
-      doctorId: 'DR-2024-002',
-      password: 'radiologist123'
-    });
-  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-slate-100 flex items-center justify-center p-4">
@@ -315,12 +243,12 @@ export function AuthPage({ onLogin }: AuthPageProps) {
               <TabsContent value="login" className="space-y-6">
                 <form onSubmit={handleLogin} className="space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="doctorId">Doctor ID</Label>
+                    <Label htmlFor="doctorId">Username or Email</Label>
                     <div className="relative">
-                      <User className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                      <UserIcon className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
                       <Input
                         id="doctorId"
-                        placeholder="DR-2024-XXX"
+                        placeholder="username or email@example.com"
                         value={formData.doctorId}
                         onChange={(e) => handleInputChange('doctorId', e.target.value)}
                         className="pl-10"
@@ -368,37 +296,6 @@ export function AuthPage({ onLogin }: AuthPageProps) {
                   </Button>
                 </form>
 
-                <div className="relative">
-                  <div className="absolute inset-0 flex items-center">
-                    <div className="w-full border-t border-slate-300" />
-                  </div>
-                  <div className="relative flex justify-center text-xs uppercase">
-                    <span className="bg-white px-2 text-slate-500">Try Demo</span>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <Button 
-                    variant="outline" 
-                    onClick={demoGPLogin}
-                    className="text-xs"
-                  >
-                    General Doctor
-                  </Button>
-                  <Button 
-                    variant="outline" 
-                    onClick={demoRadiologistLogin}
-                    className="text-xs"
-                  >
-                    Radiologist
-                  </Button>
-                </div>
-                
-                <div className="bg-slate-50 rounded-lg p-3 text-xs text-slate-600">
-                  <p className="font-medium mb-1">Demo Accounts:</p>
-                  <p>GP: DR-2024-001 / doctor123</p>
-                  <p>Radiologist: DR-2024-002 / radiologist123</p>
-                </div>
               </TabsContent>
 
               {/* Sign Up Tab */}
@@ -428,20 +325,22 @@ export function AuthPage({ onLogin }: AuthPageProps) {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="specialty">Specialty *</Label>
+                    <Label htmlFor="role">Role *</Label>
                     <select
-                      id="specialty"
-                      value={formData.specialty}
-                      onChange={(e) => handleInputChange('specialty', e.target.value)}
+                      id="role"
+                      value={formData.role}
+                      onChange={(e) => handleInputChange('role', e.target.value)}
                       className="w-full p-2 border border-slate-300 rounded-md"
                       required
                     >
-                      <option value="General Practice">General Practice</option>
-                      <option value="Radiologist">Radiologist</option>
-                      <option value="Internal Medicine">Internal Medicine</option>
-                      <option value="Family Medicine">Family Medicine</option>
-                      <option value="Emergency Medicine">Emergency Medicine</option>
+                      <option value="clinician">Clinician</option>
+                      <option value="admin">Admin</option>
                     </select>
+                    <p className="text-xs text-slate-500">
+                      {formData.role === 'admin' 
+                        ? 'Admin: Can create/manage patients and access all features'
+                        : 'Clinician: Can upload scans and view results'}
+                    </p>
                   </div>
 
                   <div className="space-y-2">

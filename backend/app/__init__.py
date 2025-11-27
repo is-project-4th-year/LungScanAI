@@ -1,0 +1,2 @@
+# LungScan AI Backend Application
+
